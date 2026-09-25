@@ -45,5 +45,5 @@ npm start          # http://localhost:4200
 npm run build      # dist/frontend-pedidos360/browser
 ```
 
-En la nube se sirve desde S3 privado detrás de CloudFront (HTTPS), con fallback a `index.html` para
+En la nube se sirve desde AWS Amplify Hosting (HTTPS), con una regla que devuelve `index.html` para
 las rutas de la SPA.
