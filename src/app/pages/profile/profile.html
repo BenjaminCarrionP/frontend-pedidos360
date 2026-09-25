@@ -1,0 +1,70 @@
+<div class="page-header">
+  <div>
+    <h1>Mi sesión</h1>
+    <p class="subtitle">Datos obtenidos de los tokens emitidos por Amazon Cognito.</p>
+  </div>
+  <div class="actions">
+    <button class="btn btn-ghost" type="button" (click)="refresh()">Renovar token</button>
+    <button class="btn btn-ghost" type="button" (click)="copyToken()" [disabled]="!auth.accessToken()">Copiar access token</button>
+    <button class="btn" type="button" (click)="callMe()">Consultar /api/me en el BFF</button>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="stat">
+    <div class="label">Usuario</div>
+    <div class="value small-value">{{ auth.displayName() }}</div>
+    <div class="muted small">{{ auth.email() }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Roles (claim "cognito:groups")</div>
+    <div class="actions">
+      @for (r of auth.roles(); track r) {
+        <span class="role-badge role-{{ r.toLowerCase() }}">{{ r }}</span>
+      } @empty {
+        <span class="role-badge role-none">Sin rol asignado</span>
+      }
+    </div>
+  </div>
+  <div class="stat">
+    <div class="label">Scopes (claim "scope")</div>
+    <div class="actions">
+      @for (s of auth.scopes(); track s) {
+        <code class="badge">{{ s }}</code>
+      } @empty {
+        <span class="muted">—</span>
+      }
+    </div>
+  </div>
+  <div class="stat">
+    <div class="label">Access token vence</div>
+    <div class="value small-value">{{ expiresAt() | date: 'HH:mm:ss' }}</div>
+    <div class="muted small">Se renueva solo con el refresh token antes de vencer</div>
+  </div>
+</div>
+
+@if (auth.claims(); as c) {
+  <section class="card">
+    <h2>Access token (el que viaja a la API)</h2>
+    <p class="muted small">
+      <strong>iss</strong> {{ c.iss }} · <strong>client_id</strong> {{ c.client_id }} ·
+      <strong>token_use</strong> {{ c.token_use }}
+    </p>
+    <pre class="json">{{ c | json }}</pre>
+  </section>
+}
+
+@if (bffView(); as me) {
+  <section class="card">
+    <h2>Respuesta del BFF (/api/me)</h2>
+    <p class="muted small">El BFF volvió a validar firma, issuer, audiencia (client_id), tipo de token y vigencia antes de responder.</p>
+    <pre class="json">{{ me | json }}</pre>
+  </section>
+}
+
+@if (auth.idClaims(); as idc) {
+  <section class="card">
+    <h2>ID token (identidad del usuario)</h2>
+    <pre class="json">{{ idc | json }}</pre>
+  </section>
+}

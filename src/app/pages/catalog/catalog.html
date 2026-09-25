@@ -1,0 +1,89 @@
+<div class="page-header">
+  <div>
+    <h1>Catálogo</h1>
+    <p class="subtitle">
+      @if (isAdmin()) {
+        Administras productos, precios y stock.
+      } @else {
+        Como Operador controlas el stock. Crear, editar o eliminar productos es exclusivo del Administrador.
+      }
+    </p>
+  </div>
+  <div class="actions">
+    @if (isAdmin()) {
+      <button class="btn" type="button" (click)="openCreate()">Nuevo producto</button>
+    }
+    <button class="btn btn-ghost" type="button" (click)="load()">Actualizar</button>
+  </div>
+</div>
+
+@if (formOpen()) {
+  <section class="card">
+    <h2>{{ editingId === null ? 'Nuevo producto' : 'Editar producto #' + editingId }}</h2>
+    <form class="product-form" (ngSubmit)="save()">
+      <label class="field">SKU <input name="sku" required maxlength="40" [(ngModel)]="form.sku" /></label>
+      <label class="field wide">Nombre <input name="name" required maxlength="120" [(ngModel)]="form.name" /></label>
+      <label class="field">Precio (CLP) <input name="price" type="number" min="1" required [(ngModel)]="form.price" /></label>
+      <label class="field">Stock <input name="stock" type="number" min="0" required [(ngModel)]="form.stock" /></label>
+      <label class="field full">Descripción <input name="description" maxlength="500" [(ngModel)]="form.description" /></label>
+      <label class="check"><input name="active" type="checkbox" [(ngModel)]="form.active" /> Activo (visible para clientes)</label>
+      <div class="actions full">
+        <button class="btn" type="submit">Guardar</button>
+        <button class="btn btn-ghost" type="button" (click)="formOpen.set(false)">Cancelar</button>
+      </div>
+    </form>
+  </section>
+}
+
+<section class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>SKU</th>
+          <th>Producto</th>
+          <th class="num">Precio</th>
+          <th class="num">Stock</th>
+          <th>Estado</th>
+          <th>Ajustar stock</th>
+          @if (isAdmin()) { <th></th> }
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of products(); track p.id) {
+          <tr>
+            <td><code>{{ p.sku }}</code></td>
+            <td>{{ p.name }}<div class="muted small">{{ p.description }}</div></td>
+            <td class="num">{{ p.price | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}</td>
+            <td class="num">
+              {{ p.stock }}
+              @if (p.stock <= lowStock) { <span class="badge status-ACEPTADO">bajo</span> }
+            </td>
+            <td>
+              <span class="badge" [class.status-ENTREGADO]="p.active" [class.status-CANCELADO]="!p.active">
+                {{ p.active ? 'Activo' : 'Inactivo' }}
+              </span>
+            </td>
+            <td>
+              <div class="actions">
+                <button class="btn btn-ghost btn-sm" type="button" (click)="adjust(p, -1)" aria-label="Restar stock">−</button>
+                <input class="delta" type="number" min="1" [(ngModel)]="deltas[p.id]" placeholder="1" aria-label="Cantidad" />
+                <button class="btn btn-ghost btn-sm" type="button" (click)="adjust(p, 1)" aria-label="Sumar stock">+</button>
+              </div>
+            </td>
+            @if (isAdmin()) {
+              <td>
+                <div class="actions">
+                  <button class="btn btn-ghost btn-sm" type="button" (click)="openEdit(p)">Editar</button>
+                  <button class="btn btn-ghost btn-sm" type="button" (click)="remove(p)">Eliminar</button>
+                </div>
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="empty">No hay productos.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

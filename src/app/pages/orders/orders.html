@@ -1,0 +1,170 @@
+<div class="page-header">
+  <div>
+    <h1>{{ auth.isStaff() ? 'Gestión de pedidos' : 'Mis pedidos' }}</h1>
+    <p class="subtitle">
+      @if (auth.isStaff()) {
+        Todos los pedidos. Flujo: Creado → Aceptado → En preparación → Despachado → Entregado (o Cancelado).
+        Al aceptar se descuenta el stock.
+      } @else {
+        Solo ves tus propios pedidos. Puedes cancelar un pedido mientras esté en estado Creado.
+      }
+    </p>
+  </div>
+  <div class="actions">
+    @if (auth.isStaff()) {
+      <select [(ngModel)]="filter" (ngModelChange)="load()" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ label[s] }}</option>
+        }
+      </select>
+    }
+    <button class="btn btn-ghost" type="button" (click)="load()">Actualizar</button>
+  </div>
+</div>
+
+<!-- Nuevo pedido: disponible para los tres roles -->
+<section class="card">
+  <h2>Nuevo pedido</h2>
+  @if (!auth.canWrite()) {
+    <div class="callout callout-warn">Tu token no incluye el scope <code>Pedidos.Write</code>: la API rechazará la creación (403).</div>
+  }
+  <div class="form-row">
+    <label class="field grow">
+      Producto
+      <select [(ngModel)]="newProductId">
+        <option [ngValue]="null" disabled>Selecciona un producto</option>
+        @for (p of products(); track p.id) {
+          <option [ngValue]="p.id" [disabled]="p.stock === 0">
+            {{ p.name }} · {{ p.price | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }} · stock {{ p.stock }}
+          </option>
+        }
+      </select>
+    </label>
+    <label class="field qty">
+      Cantidad
+      <input type="number" min="1" max="1000" [(ngModel)]="newQuantity" />
+    </label>
+    <button class="btn btn-ghost" type="button" (click)="addLine()" [disabled]="!newProductId">Agregar</button>
+  </div>
+
+  @if (lines().length > 0) {
+    <div class="table-wrap draft">
+      <table>
+        <thead>
+          <tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Subtotal</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (l of lines(); track l.productId) {
+            <tr>
+              <td>{{ productById(l.productId)?.name }}</td>
+              <td class="num">{{ l.quantity }}</td>
+              <td class="num">{{ (productById(l.productId)?.price ?? 0) * l.quantity | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}</td>
+              <td class="num"><button class="btn btn-ghost btn-sm" type="button" (click)="removeLine(l.productId)">Quitar</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="form-row submit-row">
+      <label class="field grow">
+        Notas (opcional)
+        <input type="text" maxlength="500" [(ngModel)]="notes" placeholder="Ej: entregar en recepción" />
+      </label>
+      <strong class="total">Total: {{ draftTotal() | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}</strong>
+      <button class="btn" type="button" (click)="submitOrder()">Crear pedido</button>
+    </div>
+  }
+</section>
+
+<!-- Listado -->
+<section class="card">
+  <h2>{{ auth.isStaff() ? 'Pedidos' : 'Historial' }} ({{ orders().length }})</h2>
+  @if (loading()) {
+    <p class="muted">Cargando…</p>
+  } @else if (orders().length === 0) {
+    <div class="empty">No hay pedidos para mostrar.</div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            @if (auth.isStaff()) { <th>Cliente</th> }
+            <th>Fecha</th>
+            <th>Detalle</th>
+            <th class="num">Total</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of orders(); track o.id) {
+            <tr>
+              <td><button class="link" type="button" (click)="toggle(o.id)">#{{ o.id }}</button></td>
+              @if (auth.isStaff()) {
+                <td>{{ o.customerName }}<div class="muted small">{{ o.customerEmail }}</div></td>
+              }
+              <td class="small">{{ o.createdAt | date: 'dd-MM-yyyy HH:mm' }}</td>
+              <td class="small">{{ itemsSummary(o) }}</td>
+              <td class="num">{{ o.total | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}</td>
+              <td><span class="badge status-{{ o.status }}">{{ label[o.status] }}</span></td>
+              <td>
+                <div class="actions">
+                  @if (auth.isStaff()) {
+                    @for (next of o.allowedNextStatuses; track next) {
+                      <button class="btn btn-sm" type="button"
+                              [class.btn-danger]="next === 'CANCELADO'"
+                              (click)="changeStatus(o, next)">{{ label[next] }}</button>
+                    }
+                    <select class="manual" [(ngModel)]="manualStatus[o.id]" aria-label="Probar otro estado">
+                      <option [ngValue]="undefined">Otro estado…</option>
+                      @for (s of statuses; track s) {
+                        @if (s !== o.status) {
+                          <option [ngValue]="s">{{ label[s] }}</option>
+                        }
+                      }
+                    </select>
+                    @if (manualStatus[o.id]) {
+                      <button class="btn btn-ghost btn-sm" type="button" (click)="changeStatus(o, manualStatus[o.id])">Aplicar</button>
+                    }
+                    @if (auth.hasAnyRole('ADMINISTRADOR')) {
+                      <button class="btn btn-ghost btn-sm" type="button" (click)="deleteOrder(o)">Eliminar</button>
+                    }
+                  } @else if (o.status === 'CREADO') {
+                    <button class="btn btn-danger btn-sm" type="button" (click)="changeStatus(o, 'CANCELADO')">Cancelar</button>
+                  } @else {
+                    <span class="muted small">—</span>
+                  }
+                </div>
+              </td>
+            </tr>
+            @if (expanded() === o.id) {
+              <tr class="detail">
+                <td [attr.colspan]="auth.isStaff() ? 7 : 6">
+                  <table>
+                    <thead><tr><th>Producto</th><th class="num">Precio</th><th class="num">Cantidad</th><th class="num">Subtotal</th></tr></thead>
+                    <tbody>
+                      @for (i of o.items; track i.id) {
+                        <tr>
+                          <td>{{ i.productName }}</td>
+                          <td class="num">{{ i.unitPrice | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}</td>
+                          <td class="num">{{ i.quantity }}</td>
+                          <td class="num">{{ i.subtotal | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                  <p class="muted small">
+                    @if (o.notes) { Notas: {{ o.notes }} · }
+                    Último cambio por {{ o.lastChangedBy || '—' }} el {{ o.updatedAt | date: 'dd-MM-yyyy HH:mm' }}
+                  </p>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

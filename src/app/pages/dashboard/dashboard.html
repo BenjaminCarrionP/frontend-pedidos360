@@ -1,0 +1,77 @@
+<div class="page-header">
+  <div>
+    <h1>Hola, {{ auth.displayName() }}</h1>
+    <p class="subtitle">
+      @switch (auth.mainRole()) {
+        @case ('ADMINISTRADOR') { Vista de administración: operación global, productos y stock. }
+        @case ('OPERADOR') { Vista de operación diaria: pedidos por gestionar y stock. }
+        @default { Aquí puedes seguir el estado de tus pedidos. }
+      }
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn" routerLink="/orders">{{ auth.isStaff() ? 'Gestionar pedidos' : 'Crear o ver mis pedidos' }}</a>
+    @if (auth.isStaff()) {
+      <a class="btn btn-ghost" routerLink="/catalog">Ir al catálogo</a>
+    }
+  </div>
+</div>
+
+@if (error(); as e) {
+  <div class="callout callout-warn">{{ e }}</div>
+}
+
+@if (data(); as d) {
+  <h2>{{ auth.isStaff() ? 'Pedidos (todos los clientes)' : 'Mis pedidos' }}</h2>
+  <div class="grid">
+    <div class="stat">
+      <div class="label">Total de pedidos</div>
+      <div class="value">{{ d.orders.totalOrders }}</div>
+    </div>
+    @if (auth.isStaff()) {
+      <div class="stat" [class.warn]="d.orders.byStatus.CREADO > 0">
+        <div class="label">Pendientes de aceptar</div>
+        <div class="value">{{ d.orders.byStatus.CREADO }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">En preparación</div>
+        <div class="value">{{ d.orders.byStatus.ACEPTADO + d.orders.byStatus.EN_PREPARACION }}</div>
+      </div>
+    }
+    <div class="stat">
+      <div class="label">Monto (sin cancelados)</div>
+      <div class="value">{{ d.orders.totalAmount | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Pedidos por estado</h2>
+    <div class="actions">
+      @for (s of statuses; track s) {
+        <span class="badge status-{{ s }}">{{ label[s] }}: {{ d.orders.byStatus[s] }}</span>
+      }
+    </div>
+  </div>
+
+  @if (d.catalog; as c) {
+    <h2>Catálogo</h2>
+    <div class="grid">
+      @if (auth.hasAnyRole('ADMINISTRADOR')) {
+        <div class="stat">
+          <div class="label">Productos</div>
+          <div class="value">{{ c.totalProducts }}</div>
+        </div>
+        <div class="stat">
+          <div class="label">Activos</div>
+          <div class="value">{{ c.activeProducts }}</div>
+        </div>
+      }
+      <div class="stat" [class.warn]="c.lowStockProducts > 0">
+        <div class="label">Con stock bajo (≤ {{ c.lowStockThreshold }})</div>
+        <div class="value">{{ c.lowStockProducts }}</div>
+      </div>
+    </div>
+  }
+} @else if (!error()) {
+  <p class="muted">Cargando resumen…</p>
+}

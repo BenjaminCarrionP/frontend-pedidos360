@@ -1,0 +1,39 @@
+<header class="topbar">
+  <a class="brand" routerLink="/dashboard">
+    <span class="brand-mark">P</span>
+    <span>Pedidos<strong>360</strong></span>
+  </a>
+
+  @if (auth.isLoggedIn()) {
+    <nav class="nav">
+      <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+      <a routerLink="/orders" routerLinkActive="active">{{ auth.isStaff() ? 'Pedidos' : 'Mis pedidos' }}</a>
+      @if (auth.hasAnyRole('OPERADOR', 'ADMINISTRADOR')) {
+        <a routerLink="/catalog" routerLinkActive="active">Catálogo</a>
+      }
+      <a routerLink="/profile" routerLinkActive="active">Mi sesión</a>
+    </nav>
+
+    <div class="user">
+      <div class="user-info">
+        <span class="user-name">{{ auth.displayName() }}</span>
+        @if (auth.mainRole(); as role) {
+          <span class="role-badge role-{{ role.toLowerCase() }}">{{ roleLabel[role] }}</span>
+        } @else if (auth.claims()) {
+          <span class="role-badge role-none">Sin rol</span>
+        }
+      </div>
+      <button class="btn btn-ghost" type="button" (click)="auth.logout()">Cerrar sesión</button>
+    </div>
+  }
+</header>
+
+<main class="container">
+  <router-outlet />
+</main>
+
+<div class="toasts" aria-live="polite">
+  @for (t of notify.toasts(); track t.id) {
+    <div class="toast toast-{{ t.kind }}" role="status" (click)="notify.dismiss(t.id)">{{ t.text }}</div>
+  }
+</div>
