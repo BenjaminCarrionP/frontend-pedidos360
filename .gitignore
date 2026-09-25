@@ -46,3 +46,6 @@ Thumbs.db
 # Secretos y artefactos locales
 .env
 *.log
+
+# Archivo vacío que crean algunas herramientas en Windows
+nul
