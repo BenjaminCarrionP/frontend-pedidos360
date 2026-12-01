@@ -8,7 +8,10 @@ export const routes: Routes = [
   // Públicas
   { path: 'login', loadComponent: () => import('./pages/login/login').then((m) => m.LoginPage) },
   // Redirect URI registrada en Cognito: aquí vuelve el usuario después de iniciar sesión.
-  { path: 'callback', loadComponent: () => import('./pages/callback/callback').then((m) => m.CallbackPage) },
+  {
+    path: 'callback',
+    loadComponent: () => import('./pages/callback/callback').then((m) => m.CallbackPage),
+  },
   // Protegidas: authGuard exige sesión y roleGuard revisa el grupo (rol) del access token.
   {
     path: 'dashboard',
@@ -27,6 +30,18 @@ export const routes: Routes = [
     canActivate: [authGuard, roleGuard],
     data: { roles: ['OPERADOR', 'ADMINISTRADOR'] },
     loadComponent: () => import('./pages/catalog/catalog').then((m) => m.CatalogPage),
+  },
+  {
+    path: 'realtime',
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['OPERADOR', 'ADMINISTRADOR'] },
+    loadComponent: () => import('./pages/realtime/realtime').then((m) => m.RealtimePage),
+  },
+  {
+    path: 'audit',
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['ADMINISTRADOR'] },
+    loadComponent: () => import('./pages/audit/audit').then((m) => m.AuditPage),
   },
   {
     path: 'profile',
