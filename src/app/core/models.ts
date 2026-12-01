@@ -1,6 +1,7 @@
 export type Role = 'CLIENTE' | 'OPERADOR' | 'ADMINISTRADOR';
 
-export type OrderStatus = 'CREADO' | 'ACEPTADO' | 'EN_PREPARACION' | 'DESPACHADO' | 'ENTREGADO' | 'CANCELADO';
+export type OrderStatus =
+  'CREADO' | 'ACEPTADO' | 'EN_PREPARACION' | 'DESPACHADO' | 'ENTREGADO' | 'CANCELADO';
 
 export const ORDER_STATUSES: OrderStatus[] = [
   'CREADO',
@@ -110,4 +111,67 @@ export interface IdTokenClaims {
   email_verified?: boolean;
   'cognito:groups'?: string[];
   [claim: string]: unknown;
+}
+
+// ---- Streaming (Kafka): reportería en tiempo real y auditoría ----
+
+export interface StreamMetrics {
+  generatedAt: string;
+  orders: {
+    total: number;
+    byStatus: Record<OrderStatus, number>;
+    revenue: number;
+    pendingAmount: number;
+    averageTicket: number;
+    cancellationRate: number;
+    createdLastHour: number;
+  };
+  topProducts: { productId: number; productName: string; units: number; revenue: number }[];
+  inventory: {
+    products: number;
+    activeProducts: number;
+    totalUnits: number;
+    lowStock: { productId: number; sku: string; name: string; stock: number; threshold: number }[];
+  };
+  stream: {
+    eventsLastMinute: number;
+    eventsLast5Minutes: number;
+    avgLatencyMs: number | null;
+    lastEventAt: string | null;
+    perMinute: { minute: string; orders: number; inventory: number }[];
+    recent: {
+      topic: string;
+      partition: number;
+      offset: number;
+      key: string;
+      eventType: string;
+      occurredAt: string;
+      latencyMs: number | null;
+    }[];
+  };
+}
+
+export interface AuditEntry {
+  id: number;
+  eventId: string;
+  entity: 'PEDIDO' | 'PRODUCTO';
+  entityId: string;
+  eventType: string;
+  actor: string | null;
+  outcome: 'OK' | 'RECHAZADO';
+  summary: string;
+  topic: string;
+  partition: number;
+  offset: number;
+  occurredAt: string | null;
+  recordedAt: string;
+  payload: string | null;
+}
+
+export interface AuditSummary {
+  since: string;
+  total: number;
+  rejected: number;
+  byEventType: Record<string, number>;
+  byActor: Record<string, number>;
 }

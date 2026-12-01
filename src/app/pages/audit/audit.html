@@ -1,0 +1,126 @@
+<div class="page-header">
+  <div>
+    <h1>Auditoría</h1>
+    <p class="subtitle">
+      Registro de cada evento de negocio publicado en Kafka (quién, qué y cuándo) y de los eventos
+      rechazados que terminaron en un Dead Letter Topic. Lo mantiene el consumer group
+      <code>pedidos360-auditoria</code>.
+    </p>
+  </div>
+  <div class="actions">
+    <label class="small"
+      ><input type="checkbox" [(ngModel)]="autoRefresh" /> Actualizar cada 5 s</label
+    >
+    <button class="btn btn-ghost" type="button" (click)="load()">Actualizar</button>
+  </div>
+</div>
+
+@if (error(); as e) {
+  <div class="callout callout-warn">{{ e }}</div>
+}
+
+@if (summary(); as s) {
+  <div class="grid">
+    <div class="stat">
+      <div class="label">Eventos (24 h)</div>
+      <div class="value">{{ s.total }}</div>
+    </div>
+    <div class="stat" [class.warn]="s.rejected > 0">
+      <div class="label">Rechazados (DLT)</div>
+      <div class="value">{{ s.rejected }}</div>
+    </div>
+    <div class="stat">
+      <div class="label">Por usuario</div>
+      <div class="small">
+        @for (a of s.byActor | keyvalue; track a.key) {
+          <div>
+            {{ a.key }}: <strong>{{ a.value }}</strong>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<section class="card">
+  <div class="form-row">
+    <label class="field">
+      Entidad
+      <select [(ngModel)]="entity" (ngModelChange)="load()">
+        <option value="">Todas</option>
+        <option value="PEDIDO">Pedidos</option>
+        <option value="PRODUCTO">Productos</option>
+      </select>
+    </label>
+    <label class="field">
+      Id
+      <input [(ngModel)]="entityId" (keyup.enter)="load()" placeholder="p. ej. 12" />
+    </label>
+    <label class="field">
+      Usuario
+      <input [(ngModel)]="actor" (keyup.enter)="load()" placeholder="p. ej. operador1" />
+    </label>
+    <label class="field">
+      Resultado
+      <select [(ngModel)]="outcome" (ngModelChange)="load()">
+        <option value="">Todos</option>
+        <option value="OK">Procesados</option>
+        <option value="RECHAZADO">Rechazados</option>
+      </select>
+    </label>
+    <div class="actions">
+      <button class="btn" type="button" (click)="load()">Filtrar</button>
+      <button class="btn btn-ghost" type="button" (click)="clear()">Limpiar</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Cuándo</th>
+          <th>Evento</th>
+          <th>Detalle</th>
+          <th>Usuario</th>
+          <th>Kafka</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of entries(); track a.id) {
+          <tr>
+            <td class="small">{{ a.recordedAt | date: 'dd-MM HH:mm:ss' }}</td>
+            <td>
+              <span class="badge" [class.status-CANCELADO]="a.outcome === 'RECHAZADO'">{{
+                a.eventType
+              }}</span>
+            </td>
+            <td>{{ a.summary }}</td>
+            <td>{{ a.actor ?? '—' }}</td>
+            <td class="small">
+              <code
+                >{{ a.topic.replace('pedidos360.', '') }}-{{ a.partition }}&#64;{{ a.offset }}</code
+              >
+            </td>
+            <td>
+              <button class="btn btn-ghost btn-sm" type="button" (click)="toggle(a.id)">
+                {{ expanded() === a.id ? 'Ocultar' : 'Evento' }}
+              </button>
+            </td>
+          </tr>
+          @if (expanded() === a.id) {
+            <tr>
+              <td colspan="6">
+                <pre class="small">{{ pretty(a.payload) }}</pre>
+              </td>
+            </tr>
+          }
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty">Sin registros para estos filtros.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

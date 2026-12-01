@@ -1,0 +1,210 @@
+<div class="page-header">
+  <div>
+    <h1>Tiempo real</h1>
+    <p class="subtitle">
+      Métricas calculadas por el servicio de reportería a partir de los eventos de Kafka (<code
+        >pedidos360.pedidos.eventos</code
+      >
+      y <code>pedidos360.inventario.stock</code>). Se actualizan cada 3 segundos.
+    </p>
+  </div>
+  <div class="actions">
+    <span class="live" [class.off]="paused()">
+      <span class="dot"></span>{{ paused() ? 'En pausa' : 'En vivo' }}
+    </span>
+    @if (updatedAt(); as u) {
+      <span class="muted small">Actualizado {{ u | date: 'HH:mm:ss' }}</span>
+    }
+    <button class="btn btn-ghost btn-sm" type="button" (click)="toggle()">
+      {{ paused() ? 'Reanudar' : 'Pausar' }}
+    </button>
+  </div>
+</div>
+
+@if (error(); as e) {
+  <div class="callout callout-warn">{{ e }}</div>
+}
+
+@if (data(); as d) {
+  <div class="grid" [class.pulse]="pulse()">
+    <div class="stat">
+      <div class="label">Pedidos</div>
+      <div class="value">{{ d.orders.total }}</div>
+      <div class="muted small">{{ d.orders.createdLastHour }} en la última hora</div>
+    </div>
+    <div class="stat">
+      <div class="label">Ventas confirmadas</div>
+      <div class="value">{{ d.orders.revenue | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}</div>
+      <div class="muted small">
+        ticket promedio {{ d.orders.averageTicket | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}
+      </div>
+    </div>
+    <div class="stat" [class.warn]="d.orders.byStatus.CREADO > 0">
+      <div class="label">Por aceptar</div>
+      <div class="value">{{ d.orders.byStatus.CREADO }}</div>
+      <div class="muted small">
+        {{ d.orders.pendingAmount | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}
+      </div>
+    </div>
+    <div class="stat" [class.warn]="d.orders.cancellationRate > 20">
+      <div class="label">Cancelación</div>
+      <div class="value">{{ d.orders.cancellationRate | number: '1.0-1' }}%</div>
+    </div>
+    <div class="stat" [class.warn]="d.inventory.lowStock.length > 0">
+      <div class="label">Productos con stock bajo</div>
+      <div class="value">{{ d.inventory.lowStock.length }}</div>
+      <div class="muted small">de {{ d.inventory.activeProducts }} activos</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Pedidos por estado</h2>
+    <div class="actions">
+      @for (s of statuses; track s) {
+        <span class="badge status-{{ s }}">{{ label[s] }}: {{ d.orders.byStatus[s] }}</span>
+      }
+    </div>
+  </div>
+
+  <div class="two-cols">
+    <section class="card">
+      <h2>Más vendidos</h2>
+      @if (d.topProducts.length === 0) {
+        <p class="muted">Aún no hay ventas confirmadas.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th class="num">Unidades</th>
+                <th class="num">Ventas</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of d.topProducts; track p.productId) {
+                <tr>
+                  <td>{{ p.productName }}</td>
+                  <td class="num">{{ p.units }}</td>
+                  <td class="num">{{ p.revenue | currency: 'CLP' : 'symbol-narrow' : '1.0-0' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="card">
+      <h2>Stock bajo</h2>
+      @if (d.inventory.lowStock.length === 0) {
+        <p class="muted">Ningún producto bajo el umbral.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Producto</th>
+                <th class="num">Stock</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of d.inventory.lowStock; track p.productId) {
+                <tr>
+                  <td>
+                    <code>{{ p.sku }}</code>
+                  </td>
+                  <td>{{ p.name }}</td>
+                  <td class="num">
+                    <span class="badge status-CANCELADO">{{ p.stock }} / {{ p.threshold }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Flujo de eventos</h2>
+    <div class="grid">
+      <div class="stat">
+        <div class="label">Último minuto</div>
+        <div class="value">{{ d.stream.eventsLastMinute }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Últimos 5 minutos</div>
+        <div class="value">{{ d.stream.eventsLast5Minutes }}</div>
+      </div>
+      <div class="stat">
+        <div class="label">Latencia promedio</div>
+        <div class="value">
+          {{ d.stream.avgLatencyMs === null ? '—' : d.stream.avgLatencyMs + ' ms' }}
+        </div>
+        <div class="muted small">desde que ocurre hasta que reportería lo procesa</div>
+      </div>
+    </div>
+
+    <div class="bars" aria-label="Eventos procesados por minuto (últimos 15 minutos)">
+      @for (m of d.stream.perMinute; track m.minute) {
+        <div
+          class="bar"
+          [title]="
+            (m.minute | date: 'HH:mm') + ' · pedidos ' + m.orders + ' · inventario ' + m.inventory
+          "
+        >
+          <div class="fill" [style.height.%]="barHeight(m.orders, m.inventory)">
+            @if (m.orders + m.inventory > 0) {
+              <span class="seg orders" [style.flex-grow]="m.orders"></span>
+              <span class="seg inventory" [style.flex-grow]="m.inventory"></span>
+            }
+          </div>
+          <span class="tick">{{ m.minute | date: 'HH:mm' }}</span>
+        </div>
+      }
+    </div>
+    <p class="muted small legend">
+      <span class="sw orders"></span> pedidos <span class="sw inventory"></span> inventario ·
+      eventos por minuto
+    </p>
+
+    <h3>Últimos eventos</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tipo</th>
+            <th>Tópico · partición @ offset</th>
+            <th>Key</th>
+            <th>Ocurrió</th>
+            <th class="num">Latencia</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of d.stream.recent; track e.topic + e.partition + e.offset) {
+            <tr>
+              <td>
+                <span class="badge">{{ e.eventType }}</span>
+              </td>
+              <td>
+                <code>{{ shortTopic(e.topic) }}-{{ e.partition }}&#64;{{ e.offset }}</code>
+              </td>
+              <td>{{ e.key }}</td>
+              <td>{{ e.occurredAt | date: 'HH:mm:ss' }}</td>
+              <td class="num">{{ e.latencyMs === null ? '—' : e.latencyMs + ' ms' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty">Sin eventos todavía.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else if (!error()) {
+  <p class="muted">Conectando con la reportería…</p>
+}

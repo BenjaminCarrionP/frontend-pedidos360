@@ -7,9 +7,15 @@
   @if (auth.isLoggedIn()) {
     <nav class="nav">
       <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
-      <a routerLink="/orders" routerLinkActive="active">{{ auth.isStaff() ? 'Pedidos' : 'Mis pedidos' }}</a>
+      <a routerLink="/orders" routerLinkActive="active">{{
+        auth.isStaff() ? 'Pedidos' : 'Mis pedidos'
+      }}</a>
       @if (auth.hasAnyRole('OPERADOR', 'ADMINISTRADOR')) {
         <a routerLink="/catalog" routerLinkActive="active">Catálogo</a>
+        <a routerLink="/realtime" routerLinkActive="active">Tiempo real</a>
+      }
+      @if (auth.hasAnyRole('ADMINISTRADOR')) {
+        <a routerLink="/audit" routerLinkActive="active">Auditoría</a>
       }
       <a routerLink="/profile" routerLinkActive="active">Mi sesión</a>
     </nav>
@@ -34,6 +40,8 @@
 
 <div class="toasts" aria-live="polite">
   @for (t of notify.toasts(); track t.id) {
-    <div class="toast toast-{{ t.kind }}" role="status" (click)="notify.dismiss(t.id)">{{ t.text }}</div>
+    <div class="toast toast-{{ t.kind }}" role="status" (click)="notify.dismiss(t.id)">
+      {{ t.text }}
+    </div>
   }
 </div>
