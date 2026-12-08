@@ -8,6 +8,7 @@ import { NotifyService } from '../../core/notify.service';
  * "Mi sesión": muestra cómo la aplicación lee roles y scopes desde los claims del access token,
  * permite renovarlo con el refresh token y compara con lo que entiende el BFF (/api/me).
  */
+import { AUTH_PROVIDER_NAME } from '../../core/auth-settings';
 @Component({
   selector: 'app-profile',
   imports: [DatePipe, JsonPipe],
@@ -18,6 +19,7 @@ export class ProfilePage {
   private readonly api = inject(ApiService);
   private readonly notify = inject(NotifyService);
   protected readonly auth = inject(AuthService);
+  protected readonly provider = AUTH_PROVIDER_NAME;
 
   protected readonly bffView = signal<Record<string, unknown> | null>(null);
   protected readonly expiresAt = computed(() => {

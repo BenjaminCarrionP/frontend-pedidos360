@@ -1,5 +1,6 @@
 import { Component, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { AUTH_PROVIDER_NAME } from '../../core/auth-settings';
 import { AuthService } from '../../core/auth.service';
 
 @Component({
@@ -19,7 +20,7 @@ import { AuthService } from '../../core/auth.service';
         </button>
 
         <p class="muted small">
-          Autenticación con Amazon Cognito mediante OAuth 2.0 / OpenID Connect
+          Autenticación con {{ provider }} mediante OAuth 2.0 / OpenID Connect
           (Authorization Code + PKCE). Las cuentas nuevas quedan con el rol Cliente.
         </p>
       </div>
@@ -42,6 +43,7 @@ import { AuthService } from '../../core/auth.service';
 })
 export class LoginPage {
   protected readonly auth = inject(AuthService);
+  protected readonly provider = AUTH_PROVIDER_NAME;
   private readonly router = inject(Router);
 
   constructor() {

@@ -4,6 +4,7 @@ import { EventTypes, OidcSecurityService, PublicEventsService } from 'angular-au
 import { filter, map, Observable, of, switchMap, take, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { API_SCOPE_WRITE } from './auth.config';
+import { IS_COGNITO } from './auth-settings';
 import { decodeJwt } from './jwt';
 import { AccessTokenClaims, IdTokenClaims, Role } from './models';
 
@@ -76,15 +77,25 @@ export class AuthService {
   /** Igual que login, pero abre directamente la pantalla de registro del User Pool. */
   signup(): void {
     this.oidc.authorize(undefined, {
-      urlHandler: (url) => (window.location.href = url.replace('/oauth2/authorize', '/signup')),
+      // Cognito: /oauth2/authorize → /signup. Keycloak: .../openid-connect/auth → .../openid-connect/registrations.
+      urlHandler: (url) =>
+        (window.location.href = IS_COGNITO
+          ? url.replace('/oauth2/authorize', '/signup')
+          : url.replace('/protocol/openid-connect/auth', '/protocol/openid-connect/registrations')),
     });
   }
 
   /**
-   * Cierra la sesión local y la del User Pool. Cognito no publica end_session_endpoint
+   * Cierra la sesión local y la del IDaaS. Cognito no publica end_session_endpoint
    * en su discovery, por eso se usa su endpoint /logout propio.
    */
   logout(): void {
+    if (!IS_COGNITO) {
+      // Keycloak publica end_session_endpoint: logoff estándar de OIDC, con id_token_hint y el
+      // post_logout_redirect_uri de la configuración (/login).
+      this.oidc.logoff().subscribe();
+      return;
+    }
     this.oidc.logoffLocal();
     const params = new URLSearchParams({
       client_id: environment.auth.clientId,
