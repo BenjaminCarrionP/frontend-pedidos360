@@ -1,12 +1,12 @@
 import { LogLevel, OpenIdConfiguration } from 'angular-auth-oidc-client';
 import { environment } from '../../environments/environment';
+import { AUTH_ISSUER } from './auth-settings';
 
 export const API_SCOPE_READ = 'pedidos360/pedidos.read';
 export const API_SCOPE_WRITE = 'pedidos360/pedidos.write';
 
-/** Emisor de los tokens: el User Pool de Cognito (publica su discovery OIDC y sus llaves JWKS). */
-export const COGNITO_ISSUER =
-  `https://cognito-idp.${environment.auth.region}.amazonaws.com/${environment.auth.userPoolId}`;
+/** Emisor de los tokens: el User Pool de Cognito o, en la demo local, el realm de Keycloak. */
+export const COGNITO_ISSUER = AUTH_ISSUER;
 
 /**
  * Cliente OIDC de la SPA contra Amazon Cognito.

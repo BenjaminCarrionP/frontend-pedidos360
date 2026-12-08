@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { AUTH_PROVIDER_NAME } from '../../core/auth-settings';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 
@@ -10,7 +11,7 @@ import { AuthService } from '../../core/auth.service';
       <h1>403 · Acceso denegado</h1>
       @if (auth.roles().length === 0) {
         <p>Tu usuario inició sesión correctamente, pero no tiene un rol asignado en Pedidos360
-          (Cliente, Operador o Administrador). Pide a un administrador que te agregue a un grupo en Cognito.</p>
+          (Cliente, Operador o Administrador). Pide a un administrador que te agregue a un grupo en {{ provider }}.</p>
       } @else {
         <p>Tu rol ({{ auth.roles().join(', ') }}) no permite ver esta sección.</p>
       }
@@ -24,5 +25,6 @@ import { AuthService } from '../../core/auth.service';
   `,
 })
 export class ForbiddenPage {
+  protected readonly provider = AUTH_PROVIDER_NAME;
   protected readonly auth = inject(AuthService);
 }
